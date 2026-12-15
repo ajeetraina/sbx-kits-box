@@ -1,28 +1,23 @@
 #!/usr/bin/env bash
-# Build and push the Kit v3 Box Mount mixin (v3/box-mount/) to a registry.
+# Build and push the Box Mount Kit v3 mixin (repo root) to a registry.
 #
 # A v3 kit is an ordinary OCI image: BuildKit reads the descriptor's
 # `# syntax=docker/sandbox-kit:3` line, pulls the kit frontend, validates the
-# descriptor, builds the overlay (which bakes the private box-mount binary) and
-# attaches the descriptor to the manifest. ONE artifact — no separately-pushed
-# template, unlike the v2 path (scripts/push-to-dockerhub.sh builds + pushes the
-# prebuilt sbx-box image that the v2 mixin composes onto).
-#
-# Both the v2 and v3 kits stay published: a v3 mixin only composes onto v3
-# workloads, a v2 mixin only onto v2 agents.
+# descriptor, builds the overlay (which bakes the private box-mount client) and
+# attaches the descriptor to the manifest. ONE artifact.
 #
 #   ./scripts/push-kits-v3.sh <namespace>              # push <ns>/sbx-kit-box-mount
 #   DOCKERHUB_NAMESPACE=me ./scripts/push-kits-v3.sh   # namespace via env
 #   PUSH=0 ./scripts/push-kits-v3.sh <namespace>       # build only, into an OCI layout
 #   PLATFORMS=linux/arm64 ./scripts/push-kits-v3.sh me # single-arch
 #
-# ⚠️  CONFIDENTIAL: the v3 image EMBEDS the private box-mount binary. Only push
-#     to a registry/repo you intend to be PRIVATE (or are cleared to publish).
-#     A public image would expose the Box private-preview binary.
+# ⚠️  CONFIDENTIAL: the image EMBEDS the private box-mount client. Only push to a
+#     registry/repo you intend to be PRIVATE (or are cleared to publish). A
+#     public image would expose the Box private-preview binary.
 #
-# Stage the private binaries inside the kit's build context first (git-ignored):
-#   v3/box-mount/bin/linux/amd64/box-mount   (linux/amd64)
-#   v3/box-mount/bin/linux/arm64/box-mount   (linux/arm64)
+# Stage the private Box Mount tree inside the build context first (git-ignored):
+#   bin/linux/amd64/{box-mount,bin/}   (linux/amd64)
+#   bin/linux/arm64/{box-mount,bin/}   (linux/arm64)
 set -euo pipefail
 
 namespace="${1:-${DOCKERHUB_NAMESPACE:-${DOCKER_NAMESPACE:-}}}"
@@ -33,7 +28,7 @@ if [ -z "$namespace" ]; then
 fi
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
-kit_dir="$repo_root/v3/box-mount"
+kit_dir="$repo_root"
 descriptor="box-mount.yaml"
 image="docker.io/$namespace/sbx-kit-box-mount"
 push="${PUSH:-1}"

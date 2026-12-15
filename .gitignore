@@ -1,17 +1,7 @@
-# Box Mount binaries + upstream docs are PRIVATE / CONFIDENTIAL (Box preview).
-# Obtain them from Box and stage them locally before building. They must NEVER
-# be committed to this public repo, so every staging location is ignored.
-#
-# v2 (root Dockerfile) stages them here (leading slash anchors to repo root, so
-# this does NOT match the v3/box-mount/ kit directory):
-#   box-mount/linux/amd64/box-mount, box-mount/linux/arm64/box-mount
-/box-mount/
-#
-# v3 mixin (v3/box-mount/box-mount.dockerfile) stages them inside the kit's own
-# build context (a kit cannot reach a sibling's tree):
-#   v3/box-mount/bin/linux/amd64/box-mount, v3/box-mount/bin/linux/arm64/box-mount
-v3/box-mount/bin/
-
-# Old pre-rename "AgentMount" preview binaries — same PRIVATE / CONFIDENTIAL
-# class as the box-mount client. Never commit them to this public repo.
-/agentmount/
+# The Box Mount client is PRIVATE / CONFIDENTIAL (Box preview). Obtain the
+# tarball from Box and extract it into the kit's build context before building;
+# it must NEVER be committed to this public repo. The kit recipe
+# (box-mount.dockerfile) bakes it from here:
+#   bin/linux/amd64/{box-mount,bin/}   (linux/amd64)
+#   bin/linux/arm64/{box-mount,bin/}   (linux/arm64)
+/bin/
