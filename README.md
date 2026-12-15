@@ -91,15 +91,36 @@ works end-to-end.
 Box Mount v0.9.2 authenticates from `~/.box-mount/box-config.json` — **JWT**
 (`{"auth_type":"jwt","jwt_config_path":"..."}`) or **OAuth**
 (`{"auth_type":"oauth","client_id":"...","client_secret":"..."}`, tokens in
-`credentials.json`). Run `box-mount config` to create it interactively. See
+`credentials.json`). **What works today:** supply those credentials on disk in
+the sandbox — run `box-mount config` interactively, or stage a JWT config file
+(e.g. via a workspace mount) and point `box-config.json` at it. See
 [`box-mount-context.md`](box-mount-context.md) for the agent-facing usage.
 
-> **Follow-up — credential injection.** FUSE is now provisioned by the kit (see
-> above). The remaining piece for a hands-off mount is injecting Box credentials:
-> staging `~/.box-mount/box-config.json` (and, for JWT, the key JSON) from an
-> `sbx secret` via a `lifecycle@1` `files:` entry. Until then, configure auth
-> inside the sandbox with `box-mount config`. (The v2 `BOX_ACCESS_TOKEN`
-> proxy-Bearer model does not apply — v0.9.2 has no such path.)
+### Storing the Box secret on the host (`sbx secret`)
+
+Store a Box token in the host keychain with the sbx CLI:
+
+```bash
+sbx secret set -g box          # prompts for the value (global, all sandboxes)
+# or:  sbx secret set -g box -t "$(op read -n 'op://Vault/Box/token')"
+sbx secret ls                  # confirm: service "box" (stored)
+```
+
+> **Heads-up — the stored `box` secret is not consumed by v0.9.2 yet.** sbx only
+> presents a secret by rewriting **outbound request headers**; it never places
+> the value on disk in the sandbox. box-mount v0.9.2 reads credentials from a
+> **local file** and refreshes OAuth tokens itself via `POST /oauth2/token`
+> (client credentials in the request body), so a proxy-injected `Authorization`
+> header can't satisfy it. The v2 flow worked only because box-mount **v0.4.0**
+> read `BOX_ACCESS_TOKEN` and forwarded a bearer the proxy owned, with no refresh.
+> So for now, store the secret if you like, but authenticate on disk (above).
+
+> **Follow-up — hands-off credential injection.** The only sbx-native, secret-safe
+> route for v0.9.2 is `credential@1.oauth` (the proxy intercepts Box's
+> `/oauth2/token`, serves sentinel tokens, and refreshes host-side). Box uses a
+> **confidential-client** refresh (`client_secret` at the token endpoint), so this
+> depends on the OAuth credential supporting that — tracked with the sbx team in
+> [issue #14](https://github.com/ajeetraina/sbx-kits-box/issues/14).
 
 ## Publish
 
