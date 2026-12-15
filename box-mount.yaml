@@ -1,0 +1,64 @@
+# syntax=docker/sandbox-kit:3
+# yaml-language-server: $schema=https://raw.githubusercontent.com/docker/sandbox-kit-spec/main/schema/kit.schema.json
+#
+# Box Mount (two-way folder sync) — a Kit v3 mixin. Layer it onto a shell or
+# agent workload and the box-mount CLI (with an agent-mount alias) is on PATH.
+# The overlay (box-mount.dockerfile) bakes the private Box Mount client; this
+# descriptor declares the Box network allow-list and the agent context.
+schemaVersion: "3"
+kind: mixin
+displayName: Box Mount (two-way folder sync)
+description: >-
+  Mounts a Box folder into the sandbox and keeps it in two-way sync via Box's
+  box-mount client. Layer it onto a shell or agent workload; the box-mount CLI
+  (with an agent-mount alias) is then on PATH. Authenticate with a Box app via
+  ~/.box-mount/box-config.json (JWT or OAuth). The kit holds no credentials.
+sourceUrl: https://github.com/ajeetraina/sbx-kits-box
+licenses: [Apache-2.0]
+
+# The kit's version IS its content's: it ships the box-mount v0.9.2 client.
+version: "0.9.2"
+
+# No `provides`: the box-mount client is a private preview artifact baked into a
+# `FROM scratch` overlay, so the build cannot execute it to assert a version, and
+# nothing in this repo requires `box-mount`. Offering an unverifiable provide
+# would buy nothing, so offer nothing matchable.
+
+# No `requires`: the client needs only the platform floor (§12: bash/sh, curl,
+# git, a CA store, the agent user at uid 1000) plus glibc. Naming an unprovidable
+# requirement would make the kit refuse to compose everywhere. (FUSE 3 + /dev/fuse
+# are needed to actually MOUNT — see box-mount-context.md / README — but that is a
+# runtime prerequisite of the workload, not something to hard-require here.)
+
+capabilities:
+  # Box API surface the box-mount client talks to, at runtime. network-policy is
+  # phase-scoped (an absent phase grants nothing); everything here is reached by
+  # the running client, so it all goes in `runtime`. Start with the core hosts
+  # and widen using `sbx policy log <sandbox>` if a request gets blocked. Note:
+  # sbx `*` matches a SINGLE label, so nested realtime endpoints (e.g.
+  # 2.realtime.services.box.net) need their own *.realtime.services.box.net entry.
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - api.box.com          # REST API + OAuth token endpoint
+          - upload.box.com       # file uploads
+          - dl.boxcloud.com      # file downloads
+          - "*.boxcloud.com"     # download redirects (public/dl shards)
+          - "*.services.box.net" # realtime events long-poll (two-way sync)
+          - "*.realtime.services.box.net" # realtime event endpoints, e.g. 2.realtime.services.box.net (Box->local sync)
+          - "*.boxcdn.net"       # sync-engine min-version manifest
+
+  # Agent instructions. A mixin carries `contentFile` alone (no `filename:`, which
+  # is workload-only); the body interpolates no args, so a staged file is correct.
+  - type: com.docker.sandbox/agent-context@1
+    config:
+      contentFile: ./box-mount-context.md
+
+# No credential@1: box-mount v0.9.2 authenticates from ~/.box-mount/box-config.json
+# (JWT or OAuth) and has no BOX_ACCESS_TOKEN / proxy-Bearer path, so the v2
+# proxy-managed credential no longer applies. Wiring a box-config.json / JWT JSON
+# into the sandbox from an sbx secret is a follow-up (see README).
+#
+# No lifecycle@1: nothing is written or installed at create time. FUSE 3
+# provisioning is tracked as part of that same follow-up.
