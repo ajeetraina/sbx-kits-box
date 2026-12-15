@@ -88,13 +88,20 @@ works end-to-end.
 
 ## Authentication
 
-Box Mount v0.9.2 authenticates from `~/.box-mount/box-config.json` — **JWT**
-(`{"auth_type":"jwt","jwt_config_path":"..."}`) or **OAuth**
-(`{"auth_type":"oauth","client_id":"...","client_secret":"..."}`, tokens in
-`credentials.json`). **What works today:** supply those credentials on disk in
-the sandbox — run `box-mount config` interactively, or stage a JWT config file
-(e.g. via a workspace mount) and point `box-config.json` at it. See
-[`box-mount-context.md`](box-mount-context.md) for the agent-facing usage.
+Box Mount v0.9.2 authenticates from `~/.box-mount/box-config.json` and accepts
+**only** `auth_type` **`oauth`** or **`jwt`** — a bare developer token or
+Client-Credentials-Grant (CCG) creds are **not** supported. The credential lives
+on disk in the sandbox (box-mount signs/refreshes itself; see the `sbx secret`
+note below for why the proxy can't inject it).
+
+**Verified end-to-end (OAuth):** in the sandbox run `box-mount config` → choose
+`1` (oauth) → enter the app's Client ID + Secret → complete the browser sign-in →
+paste the `code`. That writes `box-config.json` + `credentials.json` (with a real
+refresh token). Then `box-mount mount ~/box 0` mounts the account and **both reads
+and writes sync** (writes require `upload.app.box.com` in the allow-list — see
+[Network allowlist](#network-allowlist)). JWT works too — point `box-config.json`
+at a staged JWT key JSON. See [`box-mount-context.md`](box-mount-context.md) for
+the agent-facing usage.
 
 ### Storing the Box secret on the host (`sbx secret`)
 
@@ -138,11 +145,16 @@ Then compose onto a v3 workload: `sbx run docker/sbx-kit-shell:1.0.0 --kit <ns>/
 
 `network-policy@1` is phase-scoped:
 
-- **runtime** — the running client's Box egress: `api.box.com`, `upload.box.com`,
-  `dl.boxcloud.com`, `*.boxcloud.com`, `*.services.box.net`,
-  `*.realtime.services.box.net`, `*.boxcdn.net`.
+- **runtime** — the running client's Box egress: `api.box.com`,
+  `upload.app.box.com` (**uploads — required for writes**), `upload.box.com`
+  (legacy), `dl.boxcloud.com`, `*.boxcloud.com`, `client-log.box.com`,
+  `*.services.box.net`, `*.realtime.services.box.net`, `*.boxcdn.net`.
 - **install** — apt hosts for the FUSE install hook: `dhi.io`, `deb.debian.org`,
   and the Ubuntu mirrors.
+
+> **Writes need `upload.app.box.com`.** box-mount 0.9.2 uploads there (not
+> `upload.box.com`); without it, reads work but every write is 403'd by the
+> proxy. Verified end-to-end — see [Authentication](#authentication).
 
 If a request is blocked, find the host with `sbx policy log <sandbox>` and add it
 to `box-mount.yaml`. Note: sbx `*` matches a single label, so nested realtime
