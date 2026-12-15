@@ -14,7 +14,7 @@ PATH: mount a Box folder into the sandbox and keep it in two-way sync over FUSE.
 
 ```
 sbx-kits-box/
-├── box-mount.yaml          # v3 descriptor (capabilities: network-policy, agent-context)
+├── box-mount.yaml          # v3 descriptor (fuse@1, network-policy, lifecycle install hook, agent-context)
 ├── box-mount.dockerfile    # overlay recipe that BAKES the Box Mount client into the mixin
 ├── box-mount-context.md    # agent instructions
 ├── scripts/push-kits-v3.sh # build + push the kit (one OCI image)
@@ -25,8 +25,10 @@ sbx-kits-box/
 
 - The [`sbx` CLI](https://docs.docker.com/ai/sandboxes/install/) and Docker with `buildx`.
 - A v3 workload to layer onto (e.g. the built-in `shell`, or any `docker/sbx-kit-*`).
-- To actually **mount**: FUSE 3 (`fusermount3`) and `/dev/fuse` in the sandbox,
-  plus a Box app and `~/.box-mount/box-config.json` (see [Authentication](#authentication)).
+  FUSE 3 is installed by the kit's own install hook (see [FUSE](#fuse)); you do
+  **not** need a custom base.
+- To actually **mount**: a Box app and `~/.box-mount/box-config.json`
+  (see [Authentication](#authentication)).
 - The Box Mount tarball from Box, for each arch you run on.
 
 ## Stage the private client
@@ -60,6 +62,30 @@ Inspect resolved declarations without starting a sandbox:
 sbx kit inspect ./
 ```
 
+## FUSE
+
+Box Mount mounts the Box folder over FUSE, so the sandbox needs `fuse3`
+(`fusermount3` + `libfuse3`), `/dev/fuse`, and `/etc/mtab`. The kit provisions
+all of this itself — nothing to prepare on the base:
+
+- **`fuse@1`** (optional) requests the FUSE grant: `/dev/fuse` exposed and
+  `CAP_SYS_ADMIN` kept reachable so the setuid-root `fusermount3` can mount as the
+  non-root `agent`. It is `optional` because sbx (as of v0.55) doesn't yet
+  implement `fuse@1` and already exposes `/dev/fuse` by default; on a runtime that
+  does support it, it becomes the explicit grant.
+- A **`lifecycle@1` install hook** runs once at create (as root) and
+  `apt-get install`s `fuse3`, then symlinks `/etc/mtab → /proc/self/mounts`. It
+  probes first (no-op if `fusermount3` is already present) and fails with an
+  actionable message on a base without `apt`.
+- The install needs apt egress, granted in the **install phase** of
+  `network-policy@1` (`dhi.io` for the default hardened shell base, plus the
+  Debian/Ubuntu mirrors). This phase is open only while the hook runs and closes
+  before the agent starts.
+
+Verified on the default `shell` base (Docker Hardened Image, Debian 13): the hook
+installs `fusermount3 3.17.2`, and an unprivileged FUSE mount by the `agent` user
+works end-to-end.
+
 ## Authentication
 
 Box Mount v0.9.2 authenticates from `~/.box-mount/box-config.json` — **JWT**
@@ -68,12 +94,12 @@ Box Mount v0.9.2 authenticates from `~/.box-mount/box-config.json` — **JWT**
 `credentials.json`). Run `box-mount config` to create it interactively. See
 [`box-mount-context.md`](box-mount-context.md) for the agent-facing usage.
 
-> **Follow-up — make mounts work end-to-end.** This kit ships the CLI + the Box
-> network policy; it does not yet provision FUSE 3 or inject Box credentials into
-> the sandbox. Both are needed to mount and are tracked together: a `lifecycle@1`
-> install hook for `fuse3`, and a `lifecycle@1` staged `box-config.json` from an
-> `sbx secret`. (The v2 `BOX_ACCESS_TOKEN` proxy-Bearer model does not apply —
-> v0.9.2 has no such path.)
+> **Follow-up — credential injection.** FUSE is now provisioned by the kit (see
+> above). The remaining piece for a hands-off mount is injecting Box credentials:
+> staging `~/.box-mount/box-config.json` (and, for JWT, the key JSON) from an
+> `sbx secret` via a `lifecycle@1` `files:` entry. Until then, configure auth
+> inside the sandbox with `box-mount config`. (The v2 `BOX_ACCESS_TOKEN`
+> proxy-Bearer model does not apply — v0.9.2 has no such path.)
 
 ## Publish
 
@@ -87,11 +113,16 @@ I_KNOW_THIS_IS_PRIVATE=1 ./scripts/push-kits-v3.sh <namespace>
 
 Then compose onto a v3 workload: `sbx run docker/sbx-kit-shell:1.0.0 --kit <ns>/sbx-kit-box-mount:0.9.2 .`
 
-## Box network allowlist
+## Network allowlist
 
-The descriptor's `network-policy@1` grants the running client egress to the Box
-hosts (`api.box.com`, `upload.box.com`, `dl.boxcloud.com`, `*.boxcloud.com`,
-`*.services.box.net`, `*.realtime.services.box.net`, `*.boxcdn.net`). If a request
-is blocked, find the host with `sbx policy log <sandbox>` and add it to
-`box-mount.yaml`. Note: sbx `*` matches a single label, so nested realtime
+`network-policy@1` is phase-scoped:
+
+- **runtime** — the running client's Box egress: `api.box.com`, `upload.box.com`,
+  `dl.boxcloud.com`, `*.boxcloud.com`, `*.services.box.net`,
+  `*.realtime.services.box.net`, `*.boxcdn.net`.
+- **install** — apt hosts for the FUSE install hook: `dhi.io`, `deb.debian.org`,
+  and the Ubuntu mirrors.
+
+If a request is blocked, find the host with `sbx policy log <sandbox>` and add it
+to `box-mount.yaml`. Note: sbx `*` matches a single label, so nested realtime
 endpoints need their own `*.realtime.services.box.net` entry.
