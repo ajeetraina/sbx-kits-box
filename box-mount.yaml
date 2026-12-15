@@ -60,9 +60,11 @@ capabilities:
       runtime:
         allow:
           - api.box.com          # REST API + OAuth token endpoint
-          - upload.box.com       # file uploads
+          - upload.box.com       # legacy upload host
+          - upload.app.box.com   # v0.9.2 upload host — REQUIRED for writes (verified: uploads 403 without it)
           - dl.boxcloud.com      # file downloads
           - "*.boxcloud.com"     # download redirects (public/dl shards)
+          - client-log.box.com   # box-mount client telemetry/logging
           - "*.services.box.net" # realtime events long-poll (two-way sync)
           - "*.realtime.services.box.net" # realtime event endpoints, e.g. 2.realtime.services.box.net (Box->local sync)
           - "*.boxcdn.net"       # sync-engine min-version manifest
