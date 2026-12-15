@@ -26,19 +26,37 @@ version: "0.9.2"
 
 # No `requires`: the client needs only the platform floor (§12: bash/sh, curl,
 # git, a CA store, the agent user at uid 1000) plus glibc. Naming an unprovidable
-# requirement would make the kit refuse to compose everywhere. (FUSE 3 + /dev/fuse
-# are needed to actually MOUNT — see box-mount-context.md / README — but that is a
-# runtime prerequisite of the workload, not something to hard-require here.)
+# requirement would make the kit refuse to compose everywhere. FUSE 3 is handled
+# by the fuse@1 grant + the install hook below, not a hard requirement on content.
 
 capabilities:
-  # Box API surface the box-mount client talks to, at runtime. network-policy is
-  # phase-scoped (an absent phase grants nothing); everything here is reached by
-  # the running client, so it all goes in `runtime`. Start with the core hosts
-  # and widen using `sbx policy log <sandbox>` if a request gets blocked. Note:
-  # sbx `*` matches a SINGLE label, so nested realtime endpoints (e.g.
+  # box-mount mounts the Box folder as a FUSE filesystem. fuse@1 asks the runtime
+  # to expose /dev/fuse and keep CAP_SYS_ADMIN reachable so the setuid-root
+  # fusermount3 (installed by the hook below) can mount as the non-root agent.
+  # Config-less; a permission surface, so composing the kit prompts for the grant.
+  # `optional: true` because sbx (as of v0.55) does not yet implement fuse@1 and
+  # already exposes /dev/fuse by default — so the kit still composes there (the
+  # capability is skipped and recorded), and on a runtime that supports fuse@1 it
+  # becomes the explicit grant.
+  - type: com.docker.sandbox/fuse@1
+    optional: true
+    description: "Box Mount mounts the Box folder as a FUSE filesystem."
+
+  # Network egress, phase-scoped (an absent phase grants nothing).
+  #  - install: hosts the create-time install hook needs to apt-get fuse3.
+  #  - runtime: Box hosts the running client talks to.
+  # Widen with `sbx policy log <sandbox>` if a request gets blocked. Note sbx `*`
+  # matches a SINGLE label, so nested realtime endpoints (e.g.
   # 2.realtime.services.box.net) need their own *.realtime.services.box.net entry.
   - type: com.docker.sandbox/network-policy@1
     config:
+      install:
+        allow:
+          - dhi.io             # Docker Hardened Images apt repo (default sbx shell base)
+          - deb.debian.org     # Debian apt repo (fuse3 + deps on Debian bases)
+          - archive.ubuntu.com # Ubuntu apt repo (for Ubuntu-based workloads)
+          - security.ubuntu.com
+          - ports.ubuntu.com   # Ubuntu arm64 mirror
       runtime:
         allow:
           - api.box.com          # REST API + OAuth token endpoint
@@ -48,6 +66,30 @@ capabilities:
           - "*.services.box.net" # realtime events long-poll (two-way sync)
           - "*.realtime.services.box.net" # realtime event endpoints, e.g. 2.realtime.services.box.net (Box->local sync)
           - "*.boxcdn.net"       # sync-engine min-version manifest
+
+  # Install FUSE 3 once at create. The overlay is FROM scratch and cannot bake a
+  # distro package, and the launcher needs system fusermount3 + libfuse3 to mount.
+  # Runs as root with the install-phase network (above) open. Probe-and-skip where
+  # fuse3 is already present; fail with an actionable message on a base without
+  # apt. Also symlink /etc/mtab (minimal bases omit it, breaking fusermount3 -u).
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - user: "0"
+          description: "Install FUSE 3 (fusermount3 + libfuse3) for box-mount."
+          command: |
+            set -e
+            if command -v fusermount3 >/dev/null 2>&1; then
+              echo "box-mount: fuse3 already present"
+            elif command -v apt-get >/dev/null 2>&1; then
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y --no-install-recommends fuse3
+            else
+              echo "box-mount: FUSE 3 (fusermount3) is required but this base has no apt-get; install fuse3 in the workload image" >&2
+              exit 1
+            fi
+            [ -e /etc/mtab ] || ln -sf /proc/self/mounts /etc/mtab
 
   # Agent instructions. A mixin carries `contentFile` alone (no `filename:`, which
   # is workload-only); the body interpolates no args, so a staged file is correct.
@@ -59,6 +101,3 @@ capabilities:
 # (JWT or OAuth) and has no BOX_ACCESS_TOKEN / proxy-Bearer path, so the v2
 # proxy-managed credential no longer applies. Wiring a box-config.json / JWT JSON
 # into the sandbox from an sbx secret is a follow-up (see README).
-#
-# No lifecycle@1: nothing is written or installed at create time. FUSE 3
-# provisioning is tracked as part of that same follow-up.
