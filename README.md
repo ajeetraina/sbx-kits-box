@@ -51,7 +51,65 @@ Compose the mixin onto a workload and run it (no registry needed):
 
 ```bash
 sbx run shell --kit "$PWD" .
-# inside the sandbox:
+```
+
+### Result 
+```
+  info: "shell" now ships as a kit; resolving docker.io/sbx/shell:latest
+
+  KITS
+    ✓ /Users/moby/work/sbx-kits-box — cached
+        sbx-kit-src:box-mount-f3278f3e1d81
+
+  SANDBOX
+    Name:       shell-sbx-kits-box
+    Agent:      shell
+    Kits:       docker.io/sbx/shell@sha256:0644abf3258111ab8aa5e6378ba149bb987de2216f3649d70f31bd9f1d564acc
+                /Users/moby/work/sbx-kits-box
+    Workspace:  ~/work/sbx-kits-box (rw)
+    Image:      docker.io/sbx/shell@sha256:0644abf3258111ab8aa5e6378ba149bb987de2216f3649d70f31bd9f1d564acc
+    CPU:        18
+    Memory:     18 GiB
+
+  IMAGE
+    ✓ image — ready
+
+  AGENT
+      assembling kit image from 2 kits
+      loading kit image docker.io/sbx/shell@sha256:0644abf3258111ab8aa5e6378ba149bb987de2216f3649d70f31bd9f1d564acc
+      loading kit image /Users/moby/work/sbx-kits-box
+    ✓ assembled kit image (7 layers)
+      running 2 install commands
+        ✓ Derive a stable per-sandbox /etc/machine-id from SANDBOX_ID (kit=shell, user=0, 9ms)
+        ✓ Install FUSE 3 (fusermount3 + libfuse3) for box-mount. (kit=sbx-kits-box, user=0, 9.6s)
+        view install logs in the sandbox: ls /var/log/sbx-kits
+
+    ✓ Created sandbox shell-sbx-kits-box
+
+    ○ shell — starting in sandbox shell-sbx-kits-box…
+        workspace /Users/moby/work/sbx-kits-box
+
+
+
+  ⠀⢀⣤⣶⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠀⠀⣿⣿⣿⣿⣿⣿⣶⣄⠀⣠⣶⣿⣿⣿⣿⣿⣿
+  ⢠⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠀⠀⣿⣿⣿⣿⣿⣿⣿⣿⣷⣿⣿⣿⣿⣿⣿⣿⣿
+  ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡄⠀⠘⢿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠏
+  ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣄⠀⠀⠉⠛⠛⠛⢻⣿⣿⣿⡟⠛⠛⠛⠋⠁⠀   Docker Sandbox Kit by DHI
+  ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣶⣤⣤⣤⣤⣼⣿⣿⣿⡇⠀⠀⠀⠀⠀⠀   shell-sbx-kits-box
+  ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇⠀⠀⠀⠀⠀⠀   shell 1.1.0
+  ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇⠀⠀⠀⠀⠀⠀   box-mount 0.9.2
+  ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇⠀⠀⠀⠀⠀⠀
+  ⠘⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡟⠀⠀⠀⠀⠀⠀⠀
+  ⠀⠈⠛⠿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⠟⠋⠀⠀⠀⠀⠀⠀⠀⠀
+
+✓ agent@shell-sbx-kits-box:/Users/moby/work/sbx-kits-box$ 
+```
+
+
+
+### Run inside the sandbox:
+
+```
 box-mount --version      # 0.9.2.0
 box-mount status         # {"mount":null} until configured
 ```
