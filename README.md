@@ -68,6 +68,23 @@ Inspect resolved declarations without starting a sandbox:
 sbx kit inspect "$PWD"
 ```
 
+### Next: authenticate and mount
+
+`box-mount status` returns `{"mount":null}` until you give it a Box app
+credential. Inside the sandbox, sign in once and mount your account root:
+
+```bash
+box-mount config            # choose 1 (oauth) → paste the app's Client ID + Secret
+                            # → open the printed URL, sign in, paste back the `code`
+box-mount mount ~/box 0     # 0 = account root; writes need upload.app.box.com (allowed by the kit)
+box-mount status            # now shows the mount instead of null
+ls ~/box                    # browse; reads and writes sync back to Box
+```
+
+You need a Box app whose `auth_type` is `oauth` or `jwt` — a bare developer token
+or CCG creds won't work. To skip the browser prompt entirely, stage the config
+files yourself (JWT is fully hands-off) — see [Authentication](#authentication).
+
 ## FUSE
 
 Box Mount mounts the Box folder over FUSE, so the sandbox needs `fuse3`
