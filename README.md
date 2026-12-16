@@ -1,4 +1,4 @@
-# sbx-kits-box — Box Mount kit (private)
+# sbx-kits-box: Box Mount kit (private)
 
 A [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) **Kit v3 mixin** that
 brings Box's **Box Mount** client (v0.9.2) into a sandbox. Layer it onto a shell
@@ -6,7 +6,7 @@ or agent workload and the `box-mount` CLI (with an `agent-mount` alias) is on
 PATH: mount a Box folder into the sandbox and keep it in two-way sync over FUSE.
 
 > **Private preview.** The Box Mount client is a Box private-preview artifact and
-> is **git-ignored** — never committed here. This public repo ships only the kit
+> is **git-ignored**, never committed here. This public repo ships only the kit
 > (descriptor, overlay recipe, agent context, publish script). Obtain the client
 > from Box and stage it locally before building.
 
@@ -18,7 +18,7 @@ sbx-kits-box/
 ├── box-mount.dockerfile    # overlay recipe that BAKES the Box Mount client into the mixin
 ├── box-mount-context.md    # agent instructions
 ├── scripts/push-kits-v3.sh # build + push the kit (one OCI image)
-└── bin/linux/<arch>/...    # PRIVATE Box Mount tree — git-ignored, staged locally
+└── bin/linux/<arch>/...    # PRIVATE Box Mount tree, git-ignored, staged locally
 ```
 
 ## Prerequisites
@@ -47,7 +47,7 @@ does **not** emulate, so stage the arch that matches your host (arm64 on Apple S
 
 ## Build & run locally
 
-Compose the mixin onto a workload and run it — no registry needed:
+Compose the mixin onto a workload and run it (no registry needed):
 
 ```bash
 sbx run shell --kit ./ .
@@ -66,7 +66,7 @@ sbx kit inspect ./
 
 Box Mount mounts the Box folder over FUSE, so the sandbox needs `fuse3`
 (`fusermount3` + `libfuse3`), `/dev/fuse`, and `/etc/mtab`. The kit provisions
-all of this itself — nothing to prepare on the base:
+all of this itself; nothing to prepare on the base:
 
 - **`fuse@1`** (optional) requests the FUSE grant: `/dev/fuse` exposed and
   `CAP_SYS_ADMIN` kept reachable so the setuid-root `fusermount3` can mount as the
@@ -89,47 +89,47 @@ works end-to-end.
 ## Authentication
 
 Box Mount v0.9.2 authenticates from `~/.box-mount/box-config.json` and accepts
-**only** `auth_type` **`oauth`** or **`jwt`** — a bare developer token or
+**only** `auth_type` **`oauth`** or **`jwt`**; a bare developer token or
 Client-Credentials-Grant (CCG) creds are **not** supported. The credential lives
 **on disk in the sandbox** (box-mount signs/refreshes it itself); it can't come
-from `sbx secret`, whose proxy only rewrites outbound headers — see the follow-up.
+from `sbx secret`, whose proxy only rewrites outbound headers (see the follow-up).
 
-> ⚠️ **Security trade-off — the agent can read the Box credential.** Because
+> ⚠️ **Security trade-off: the agent can read the Box credential.** Because
 > box-mount authenticates locally, the credential (OAuth refresh token, or the JWT
 > private key) sits in the sandbox filesystem, and box-mount runs as the **same
-> `agent` user** the agent does — sbx has no in-VM privilege separation. So this
+> `agent` user** the agent does; sbx has no in-VM privilege separation. So this
 > **departs from sbx's usual guarantee that secrets never enter the sandbox**; that
 > guarantee only covers proxy-injected credentials. The Box credential is typically
 > broader than the mounted folder (it can call the Box API as that app/user), so
 > only put it in sandboxes you trust with it. Keeping it off the sandbox entirely
-> requires the `credential@1.oauth` route (see the follow-up) — not yet available.
+> requires the `credential@1.oauth` route (see the follow-up), not yet available.
 
 **Verified end-to-end (OAuth):** in the sandbox run `box-mount config` → choose
 `1` (oauth) → enter the app's Client ID + Secret → complete the browser sign-in →
 paste the `code`. That writes `box-config.json` + `credentials.json` (with a real
 refresh token). Then `box-mount mount ~/box 0` mounts the account and **both reads
-and writes sync** (writes require `upload.app.box.com` in the allow-list — see
+and writes sync** (writes require `upload.app.box.com` in the allow-list; see
 [Network allowlist](#network-allowlist)).
 
 **You don't have to type creds interactively.** `box-mount config` is only a
-convenience that writes those two JSON files — stage them yourself instead (via a
+convenience that writes those two JSON files; stage them yourself instead (via a
 read-only workspace mount, an init step, etc.):
 
-- **JWT — fully hands-off:** `box-config.json` =
+- **JWT (fully hands-off):** `box-config.json` =
   `{"auth_type":"jwt","jwt_config_path":"/path/to/box-jwt-config.json"}` plus the
   staged key JSON. No sign-in, no prompt; box-mount mints/refreshes from the key.
-- **OAuth — one-time sign-in, then automated:** sign in once, then reuse the
+- **OAuth (one-time sign-in, then automated):** sign in once, then reuse the
   resulting `credentials.json` (it holds a long-lived `refresh_token`) alongside
   `box-config.json`; box-mount refreshes on its own.
 
 See [`box-mount-context.md`](box-mount-context.md) for the agent-facing usage.
 
-> **Follow-up — keeping the credential off disk.** The above stages the credential
-> as a file in the sandbox. `sbx secret` can't do this — it only rewrites outbound
+> **Follow-up: keeping the credential off disk.** The above stages the credential
+> as a file in the sandbox. `sbx secret` can't do this; it only rewrites outbound
 > headers and never places a value on disk, and box-mount does its own OAuth
 > refresh / JWT signing, so a proxy-injected header can't satisfy it. The only
 > sbx-native, secret-safe route is `credential@1.oauth` (proxy intercepts Box's
-> `/oauth2/token`, serves sentinel tokens, refreshes host-side) — but Box's
+> `/oauth2/token`, serves sentinel tokens, refreshes host-side), but Box's
 > **confidential-client** refresh (`client_secret` at the token endpoint) means it
 > depends on that being supported. Tracked with the sbx team in
 > [issue #14](https://github.com/ajeetraina/sbx-kits-box/issues/14).
@@ -150,16 +150,16 @@ Then compose onto a v3 workload: `sbx run docker/sbx-kit-shell:1.0.0 --kit <ns>/
 
 `network-policy@1` is phase-scoped:
 
-- **runtime** — the running client's Box egress: `api.box.com`,
-  `upload.app.box.com` (**uploads — required for writes**), `upload.box.com`
+- **runtime**: the running client's Box egress: `api.box.com`,
+  `upload.app.box.com` (**uploads, required for writes**), `upload.box.com`
   (legacy), `dl.boxcloud.com`, `*.boxcloud.com`, `client-log.box.com`,
   `*.services.box.net`, `*.realtime.services.box.net`, `*.boxcdn.net`.
-- **install** — apt hosts for the FUSE install hook: `dhi.io`, `deb.debian.org`,
+- **install**: apt hosts for the FUSE install hook: `dhi.io`, `deb.debian.org`,
   and the Ubuntu mirrors.
 
 > **Writes need `upload.app.box.com`.** box-mount 0.9.2 uploads there (not
 > `upload.box.com`); without it, reads work but every write is 403'd by the
-> proxy. Verified end-to-end — see [Authentication](#authentication).
+> proxy. Verified end-to-end; see [Authentication](#authentication).
 
 If a request is blocked, find the host with `sbx policy log <sandbox>` and add it
 to `box-mount.yaml`. Note: sbx `*` matches a single label, so nested realtime
