@@ -23,7 +23,7 @@ sbx-kits-box/
 
 ## Prerequisites
 
-- The [`sbx` CLI](https://docs.docker.com/ai/sandboxes/install/) and Docker with `buildx`.
+- The [`sbx` CLI v0.56.0](https://docs.docker.com/ai/sandboxes/install/) and Docker with `buildx`.
 - A v3 workload to layer onto (e.g. the built-in `shell`, or any `docker/sbx-kit-*`).
   FUSE 3 is installed by the kit's own install hook (see [FUSE](#fuse)); you do
   **not** need a custom base.
@@ -113,6 +113,9 @@ sbx run shell --kit "$PWD" .
 box-mount --version      # 0.9.2.0
 box-mount status         # {"mount":null} until configured
 ```
+
+Note: The last command shows {"mount":null} which just means nothing's mounted yet because you haven't authenticated. 
+Next step is to configure a Box app credential, then mount.
 
 Pass the kit by a reference whose last path component is a real name — `"$PWD"`
 resolves to `…/sbx-kits-box`. A bare `--kit ./` fails on **sbx v0.56+**: sbx
