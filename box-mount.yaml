@@ -85,7 +85,13 @@ capabilities:
               echo "box-mount: fuse3 already present"
             elif command -v apt-get >/dev/null 2>&1; then
               export DEBIAN_FRONTEND=noninteractive
-              apt-get update
+              # Don't let one denied repo abort the install: a gated base repo
+              # (e.g. dhi.io on the hardened shell base) may 403 when org/AI
+              # Governance policy overrides the kit allow-list. fuse3 lives in
+              # deb.debian.org / the Ubuntu mirrors, which stay reachable, so
+              # tolerate update errors and let the install fail only if fuse3
+              # itself can't be fetched.
+              apt-get update || echo "box-mount: apt-get update reported repo errors (continuing; a gated base repo may be denied by org policy)"
               apt-get install -y --no-install-recommends fuse3
             else
               echo "box-mount: FUSE 3 (fusermount3) is required but this base has no apt-get; install fuse3 in the workload image" >&2

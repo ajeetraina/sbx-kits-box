@@ -50,16 +50,22 @@ does **not** emulate, so stage the arch that matches your host (arm64 on Apple S
 Compose the mixin onto a workload and run it — no registry needed:
 
 ```bash
-sbx run shell --kit ./ .
+sbx run shell --kit "$PWD" .
 # inside the sandbox:
 box-mount --version      # 0.9.2.0
 box-mount status         # {"mount":null} until configured
 ```
 
+Pass the kit by a reference whose last path component is a real name — `"$PWD"`
+resolves to `…/sbx-kits-box`. A bare `--kit ./` fails on **sbx v0.56+**: sbx
+derives the kit's manifest name from the reference, and `./` collapses to the
+name `.`, which the stricter v0.56 validation rejects (`invalid name "."`). From
+the parent directory, `--kit ./sbx-kits-box <workspace>` works too.
+
 Inspect resolved declarations without starting a sandbox:
 
 ```bash
-sbx kit inspect ./
+sbx kit inspect "$PWD"
 ```
 
 ## FUSE
@@ -80,11 +86,37 @@ all of this itself — nothing to prepare on the base:
 - The install needs apt egress, granted in the **install phase** of
   `network-policy@1` (`dhi.io` for the default hardened shell base, plus the
   Debian/Ubuntu mirrors). This phase is open only while the hook runs and closes
-  before the agent starts.
+  before the agent starts. The hook **tolerates a denied repo**: `apt-get update`
+  failures are logged, not fatal, so one unreachable repo no longer aborts the
+  install before `fuse3` is even attempted.
 
 Verified on the default `shell` base (Docker Hardened Image, Debian 13): the hook
-installs `fusermount3 3.17.2`, and an unprivileged FUSE mount by the `agent` user
-works end-to-end.
+installs `fusermount3 3.17.2`, box-mount 0.9.2.0 runs (`box-mount status` →
+`{"mount":null}`), and an unprivileged FUSE mount by the `agent` user works
+end-to-end. No setup on the base — the kit's own install-phase policy makes
+`dhi.io` reachable, so this is the default, out-of-the-box experience.
+
+> **⚠️ An org network policy can block the FUSE install on the DHI base.** If
+> Docker's **AI Governance** (or any org-level egress policy) is enabled, the org
+> allow-list takes precedence over the kit's own and the hardened base's gated
+> `dhi.io` apt repo is **denied** (`sbx policy log` shows `dhi.io:80 … default
+> deny`). On the **DHI** `shell` base this is fatal for the install, because the
+> base ships `+dhi4`-patched `util-linux` libs and Debian's `fuse3` pins its
+> `mount` / `libmount1` / `libsmartcols1` dependencies to the **plain** Debian
+> versions, which live **only** on `dhi.io`. So `fuse3` cannot be resolved from
+> `deb.debian.org` alone and the install fails with held-broken-packages.
+> Disabling AI Governance restores the default behaviour above. To keep it
+> enabled, do one of:
+>
+> 1. **Allow `dhi.io`** in the org/AI-Governance network policy (admin) — then the
+>    hook installs `fuse3` as verified above.
+> 2. **Use a non-DHI base** (a Debian/Ubuntu workload): its `fuse3` resolves
+>    cleanly from `deb.debian.org` / the Ubuntu mirrors with no `dhi.io` pin.
+> 3. **Pre-bake `fuse3`** into the workload image so no install hook runs.
+>
+> (The hook tolerating `apt-get update` errors is still correct — it just can't
+> manufacture the `+dhi4` packages the DHI base pins to. Tracked as
+> [issue #14](https://github.com/ajeetraina/sbx-kits-box/issues/14).)
 
 ## Authentication
 
