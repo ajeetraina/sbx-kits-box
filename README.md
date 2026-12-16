@@ -117,6 +117,42 @@ box-mount status         # {"mount":null} until configured
 Note: The last command shows {"mount":null} which just means nothing's mounted yet because you haven't authenticated. 
 Next step is to configure a Box app credential, then mount.
 
+### Configure a Box app credential (`box-mount config`)
+
+`box-mount config` is an interactive prompt. For OAuth you supply your Box app's
+**Client ID** and **Client Secret** (a bare developer token is not accepted), then
+complete a browser sign-in and paste back the code:
+
+```console
+$ box-mount config
+Authentication type:
+  1. oauth (current)
+  2. jwt
+Choice [number, name, or ENTER for default]: 1
+Client ID: <your Box app's Client ID>
+Client secret: <your Box app's Client Secret>
+Redirect URI [http://localhost:3000/callback]:        # press ENTER for default
+Updated /home/agent/.box-mount/box-config.json
+Authenticate with Box now? [y/N]: y
+
+Open this URL in a browser on any machine, sign in, then paste the code from the callback URL.
+
+https://account.box.com/api/oauth2/authorize?client_id=<id>&response_type=code&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fcallback
+
+Authorization code from callback URL (press Enter to skip): <paste the code>
+```
+
+Open the printed URL in your own browser, sign in, and after the redirect copy the
+`code=` value out of the `localhost:3000/callback?...` URL. box-mount writes
+`~/.box-mount/box-config.json` + `credentials.json` (with the refresh token) and
+refreshes on its own from then on. Then mount:
+
+```bash
+box-mount mount ~/box 0     # 0 = account root
+box-mount status            # now shows the mount instead of null
+ls ~/box                    # reads and writes sync back to Box
+```
+
 Pass the kit by a reference whose last path component is a real name — `"$PWD"`
 resolves to `…/sbx-kits-box`. A bare `--kit ./` fails on **sbx v0.56+**: sbx
 derives the kit's manifest name from the reference, and `./` collapses to the
